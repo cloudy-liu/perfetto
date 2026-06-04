@@ -26,6 +26,10 @@ import {
 } from '../../../trace_processor/query_result';
 import {Anchor} from '../../../widgets/anchor';
 import {Button} from '../../../widgets/button';
+import {Card, CardStack} from '../../../widgets/card';
+import {Chip} from '../../../widgets/chip';
+import {Section} from '../../../widgets/section';
+import {Intent} from '../../../widgets/common';
 
 interface HeapDumpRow {
   ts: time;
@@ -199,15 +203,36 @@ export class MemscopeLandingPage implements m.ClassComponent<{trace: Trace}> {
           height: '100%',
         },
       },
-      m('h1', 'Memscope Trace'),
-      m(
-        'p',
-        {style: {color: 'var(--pf-color-text-muted, #666)'}},
-        'Heap dumps and heap profile snapshots captured in this trace.',
+      m(Section, {
+        title: 'Memscope Trace',
+        subtitle: 'Heap dumps and heap profile snapshots captured in this trace.',
+      },
+        error && m('p.pf-error', `Error: ${error}`),
+        !error && result?.data === undefined && m('p', 'Loading…'),
+        result?.data && this.renderSections(trace, result.data),
       ),
-      error && m('p.pf-error', `Error: ${error}`),
-      !error && result?.data === undefined && m('p', 'Loading…'),
-      result?.data && this.renderSections(trace, result.data),
+    );
+  }
+
+  private renderStats(data: Data): m.Children {
+    const totalSamples = data.heapProfiles.reduce((acc, p) => acc + p.samples, 0);
+    return m(
+      'div',
+      {style: {marginBottom: '24px'}},
+      m(CardStack, {direction: 'horizontal'},
+        m(Card, {style: {padding: '16px'}},
+          m('div', {style: {fontSize: '14px', color: 'var(--pf-color-text-muted, #666)'}}, 'Heap Dumps'),
+          m('div', {style: {fontSize: '24px', fontWeight: 'bold'}}, data.heapDumps.length.toString()),
+        ),
+        m(Card, {style: {padding: '16px'}},
+          m('div', {style: {fontSize: '14px', color: 'var(--pf-color-text-muted, #666)'}}, 'Heap Profiles'),
+          m('div', {style: {fontSize: '24px', fontWeight: 'bold'}}, data.heapProfiles.length.toString()),
+        ),
+        m(Card, {style: {padding: '16px'}},
+          m('div', {style: {fontSize: '14px', color: 'var(--pf-color-text-muted, #666)'}}, 'Total Samples'),
+          m('div', {style: {fontSize: '24px', fontWeight: 'bold'}}, totalSamples.toLocaleString()),
+        ),
+      ),
     );
   }
 
@@ -220,11 +245,10 @@ export class MemscopeLandingPage implements m.ClassComponent<{trace: Trace}> {
       );
     }
 
-    const combined = getSortedSnapshots(data);
-
     return m(
-      'section',
+      'div',
       {style: {marginTop: '24px'}},
+      this.renderStats(data),
       m(
         'table.pf-memscope-landing__table',
         {style: tableStyle},
@@ -245,7 +269,7 @@ export class MemscopeLandingPage implements m.ClassComponent<{trace: Trace}> {
         ),
         m(
           'tbody',
-          combined.map((entry) => {
+          getSortedSnapshots(data).map((entry) => {
             const r = entry.row;
             const viewOnTimeline = m(Button, {
               label: 'View on timeline',
@@ -262,7 +286,7 @@ export class MemscopeLandingPage implements m.ClassComponent<{trace: Trace}> {
               return m(
                 'tr',
                 m('td', {style: tdStyle}, m(Timestamp, {trace, ts: r.ts})),
-                m('td', {style: tdStyle}, 'Java heap dump'),
+                m('td', {style: tdStyle}, m(Chip, {label: 'Java heap dump', intent: Intent.Primary, rounded: true, compact: true})),
                 m('td', {style: tdStyle}, r.processName),
                 m('td', {style: tdStyle}, r.pid),
                 m('td', {style: tdStyle}, ''),
@@ -284,7 +308,7 @@ export class MemscopeLandingPage implements m.ClassComponent<{trace: Trace}> {
             return m(
               'tr',
               m('td', {style: tdStyle}, m(Timestamp, {trace, ts: profile.ts})),
-              m('td', {style: tdStyle}, 'Native heap profile'),
+              m('td', {style: tdStyle}, m(Chip, {label: 'Native heap profile', intent: Intent.Success, rounded: true, compact: true})),
               m('td', {style: tdStyle}, profile.processName),
               m('td', {style: tdStyle}, profile.pid),
               m('td', {style: tdStyle}, profile.heapName),
